@@ -49,13 +49,23 @@ app.use('/api/telemetry', telemetryRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`================================================================`);
   console.log(`🛡️  CYBERGUARD DEFENSE BACKEND LISTENING ON PORT ${PORT}`);
   console.log(`🔗  Health Endpoint: http://localhost:${PORT}/api/health`);
   console.log(`🔐  Admin Authentication: http://localhost:${PORT}/api/admin/login`);
   console.log(`📡  Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`================================================================`);
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n⚠️  [CyberGuard Server Warning] Port ${PORT} is already in use.`);
+    console.error(`An active backend instance is already running on http://localhost:${PORT}`);
+    console.error(`If you wish to restart, terminate the existing process on port ${PORT} first.\n`);
+  } else {
+    console.error('Server error:', err);
+  }
 });
 
 // Graceful shutdown handling
@@ -65,3 +75,6 @@ process.on('SIGTERM', () => {
     console.log('HTTP server closed');
   });
 });
+
+export default app;
+export { app, server };

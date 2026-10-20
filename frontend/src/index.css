@@ -30,6 +30,42 @@
   --sidebar-rail-width: 68px;
   --sidebar-expanded-width: 256px;
   --header-height: 64px;
+
+  /* Chart tokens for Dark Mode */
+  --chart-grid: #1B3045;
+  --chart-text: #8FA3B8;
+  --chart-tooltip-bg: #101D2B;
+  --chart-tooltip-border: #1B3045;
+}
+
+[data-theme="light"],
+.theme-light {
+  --bg-main: #F4F6F9;
+  --bg-secondary: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFC;
+  --color-primary: #059669; /* High-contrast emerald */
+  --color-cyan: #0284C7;    /* High-contrast deep cyber cyan */
+  --text-primary: #0F172A;  /* Deep navy slate for sharp readability */
+  --text-secondary: #334155;/* Slate */
+  --text-muted: #64748B;    /* Muted Slate */
+  --border-color: #CBD5E1;  /* Visible crisp border */
+  --border-highlight: rgba(5, 150, 105, 0.35);
+  --color-warning: #D97706; /* High-contrast amber */
+  --color-danger: #DC2626;  /* High-contrast red */
+  --color-success: #16A34A; /* High-contrast green */
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.06);
+  --shadow-sidebar: 4px 0 20px rgba(0, 0, 0, 0.05);
+  --shadow-glow-cyan: 0 0 16px rgba(2, 132, 199, 0.12);
+  --shadow-glow-green: 0 0 16px rgba(5, 150, 105, 0.12);
+
+  /* Chart tokens for Light Mode */
+  --chart-grid: #E2E8F0;
+  --chart-text: #64748B;
+  --chart-tooltip-bg: #FFFFFF;
+  --chart-tooltip-border: #CBD5E1;
 }
 
 * {
@@ -376,5 +412,180 @@ button {
   }
   .card {
     padding: 1.25rem;
+  }
+}
+
+/* Light Mode Overrides for Components */
+[data-theme="light"] body::before {
+  background-image: 
+    linear-gradient(to right, rgba(203, 213, 225, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(203, 213, 225, 0.45) 1px, transparent 1px);
+}
+
+[data-theme="light"] .card {
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="light"] .card:hover {
+  border-color: var(--color-cyan);
+}
+
+[data-theme="light"] .btn-primary {
+  color: #FFFFFF;
+  background-color: var(--color-primary);
+}
+
+[data-theme="light"] .btn-primary:hover:not(:disabled) {
+  background-color: #047857;
+  box-shadow: 0 0 14px rgba(5, 150, 105, 0.3);
+}
+
+[data-theme="light"] .btn-cyan {
+  color: #FFFFFF;
+  background-color: var(--color-cyan);
+}
+
+[data-theme="light"] .btn-cyan:hover:not(:disabled) {
+  background-color: #0369A1;
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.3);
+}
+
+[data-theme="light"] .btn-secondary {
+  background-color: #FFFFFF;
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+[data-theme="light"] .btn-secondary:hover:not(:disabled) {
+  background-color: #F8FAFC;
+  border-color: var(--color-cyan);
+}
+
+[data-theme="light"] .form-input {
+  background: #FFFFFF;
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+[data-theme="light"] .form-input::placeholder {
+  color: #94A3B8;
+}
+
+[data-theme="light"] .badge-green {
+  background: rgba(5, 150, 105, 0.1);
+  color: #047857;
+  border-color: rgba(5, 150, 105, 0.3);
+}
+
+[data-theme="light"] .badge-cyan {
+  background: rgba(2, 132, 199, 0.1);
+  color: #0369A1;
+  border-color: rgba(2, 132, 199, 0.3);
+}
+
+[data-theme="light"] .badge-warning {
+  background: rgba(217, 119, 6, 0.1);
+  color: #B45309;
+  border-color: rgba(217, 119, 6, 0.3);
+}
+
+[data-theme="light"] .badge-danger {
+  background: rgba(220, 38, 38, 0.1);
+  color: #B91C1C;
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+[data-theme="light"] .badge-neutral {
+  background: #F1F5F9;
+  color: #475569;
+  border-color: #CBD5E1;
+}
+
+/* ==============================================================================
+   Print & PDF Readability Stylesheet
+   Ensures ink-efficient, legible white background reports
+   ============================================================================== */
+@media print {
+  @page {
+    margin: 1.2cm;
+    size: portrait;
+  }
+
+  body {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    font-size: 11pt !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+
+  /* Hide interactive, navigation, and administrative controls during print */
+  .desktop-sidebar,
+  .mobile-hamburger-btn,
+  .mobile-brand-wrapper,
+  .theme-toggle-btn,
+  .no-print,
+  button,
+  .btn,
+  header {
+    display: none !important;
+  }
+
+  .app-main-wrapper {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+
+  .container, 
+  .page-content {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* High-contrast printable cards & borders */
+  .card, 
+  .admin-kpi-card, 
+  .admin-chart-card,
+  .admin-table-container {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    box-shadow: none !important;
+    page-break-inside: avoid !important;
+    margin-bottom: 0.85rem !important;
+  }
+
+  h1, h2, h3, h4, p, span, td, th {
+    color: #0F172A !important;
+    text-shadow: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
+  }
+
+  th {
+    background-color: #F8FAFC !important;
+    color: #0F172A !important;
+    border-bottom: 2px solid #94A3B8 !important;
+  }
+
+  td {
+    border-bottom: 1px solid #E2E8F0 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }

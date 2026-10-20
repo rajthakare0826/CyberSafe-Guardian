@@ -9,12 +9,18 @@ import Quiz from './pages/Quiz';
 import KnowledgeHub from './pages/KnowledgeHub';
 import AwarenessScore from './pages/AwarenessScore';
 import Recommendations from './pages/Recommendations';
+import AdminLogin from './pages/AdminLogin';
+import AdminDashboard from './pages/AdminDashboard';
+import { ThemeProvider } from './context/ThemeContext';
+import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import { checkHealth } from './services/api';
 
-export default function App() {
+function AppContent() {
   const [activePage, setActivePage] = useState('dashboard');
   const [backendHealth, setBackendHealth] = useState(null);
+  const { isAdmin, isVerifying } = useAdminAuth();
 
+  // Periodic health check
   useEffect(() => {
     async function verifyHealth() {
       const health = await checkHealth();
@@ -22,10 +28,41 @@ export default function App() {
     }
     verifyHealth();
 
-    // Re-check health periodically every 25 seconds
     const interval = setInterval(verifyHealth, 25000);
     return () => clearInterval(interval);
   }, []);
+
+  // Hash-based direct route handling (e.g. #/admin or #/admin-login)
+  useEffect(() => {
+    const handleHash = () => {
+      const hash = window.location.hash.toLowerCase().replace('#', '').replace('/', '');
+      if (hash === 'admin' || hash === 'admin-dashboard') {
+        setActivePage('admin-dashboard');
+      } else if (hash === 'login' || hash === 'admin-login') {
+        setActivePage('admin-login');
+      }
+    };
+
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, []);
+
+  // Update hash when activePage changes for admin routes
+  useEffect(() => {
+    if (activePage === 'admin-dashboard') {
+      window.location.hash = '/admin';
+    } else if (activePage === 'admin-login') {
+      window.location.hash = '/admin-login';
+    } else if (window.location.hash.includes('admin')) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [activePage]);
+
+  // Full-page standalone login screen
+  if (activePage === 'admin-login') {
+    return <AdminLogin setActivePage={setActivePage} />;
+  }
 
   return (
     <div className="app-shell">
@@ -37,7 +74,7 @@ export default function App() {
 
       {/* Main Layout Area */}
       <div className="app-main-wrapper">
-        {/* Minimal Header with Breadcrumbs & Mobile Drawer */}
+        {/* Minimal Header with Breadcrumbs, Telemetry & Theme Toggle */}
         <Header 
           activePage={activePage} 
           setActivePage={setActivePage} 
@@ -79,11 +116,34 @@ export default function App() {
               setActivePage={setActivePage} 
             />
           )}
+
+          {/* Protected Admin Dashboard: Redirect to login if unauthorized */}
+          {activePage === 'admin-dashboard' && (
+            isVerifying ? (
+              <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
+                Verifying administrative authorization...
+              </div>
+            ) : isAdmin ? (
+              <AdminDashboard setActivePage={setActivePage} />
+            ) : (
+              <AdminLogin setActivePage={setActivePage} />
+            )
+          )}
         </main>
 
         {/* Consistent Footer */}
         <Footer setActivePage={setActivePage} />
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AdminAuthProvider>
+        <AppContent />
+      </AdminAuthProvider>
+    </ThemeProvider>
   );
 }

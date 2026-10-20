@@ -5,7 +5,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const JWT_SECRET = process.env.JWT_SECRET || 'cyberguard_default_session_secret_change_in_prod';
-const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'Admin';
 const TOKEN_EXPIRY = '2h';
 
 // In-memory rate limiting map: ip -> { count: number, lockedUntil: number | null }

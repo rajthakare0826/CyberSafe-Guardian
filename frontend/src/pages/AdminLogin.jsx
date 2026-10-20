@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { Shield, Eye, EyeOff, LogIn, ArrowLeft, AlertCircle, Lock } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function AdminLogin({ setActivePage }) {
   const { login } = useAdminAuth();
@@ -27,10 +28,9 @@ export default function AdminLogin({ setActivePage }) {
     setError('');
     try {
       await login(username.trim(), password);
-      // login() calls setActivePage('admin-dashboard') internally
+      if (setActivePage) setActivePage('admin-dashboard');
     } catch (err) {
-      // Show generic error — do not expose backend error details
-      setError('Authentication failed. Please check your credentials and try again.');
+      setError(err.message || 'Authentication failed. Please check your credentials and try again.');
     } finally {
       setLoading(false);
     }
@@ -81,6 +81,11 @@ export default function AdminLogin({ setActivePage }) {
           <ArrowLeft size={15} />
           Return to CyberGuard
         </button>
+      </div>
+
+      {/* Top right theme toggle */}
+      <div style={{ position: 'fixed', top: '1.25rem', right: '1.25rem', zIndex: 10 }}>
+        <ThemeToggle showLabel={true} />
       </div>
 
       {/* Login Card */}
@@ -169,7 +174,7 @@ export default function AdminLogin({ setActivePage }) {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="admin"
+              placeholder="Admin"
               required
               disabled={loading}
               style={{

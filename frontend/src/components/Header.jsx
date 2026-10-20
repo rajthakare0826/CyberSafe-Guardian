@@ -11,11 +11,16 @@ import {
   Activity, 
   Compass, 
   Radio,
-  ChevronRight
+  ChevronRight,
+  Gauge,
+  LogOut
 } from 'lucide-react';
+import ThemeToggle from './ThemeToggle';
+import { useAdminAuth } from '../context/AdminAuthContext';
 
 export default function Header({ activePage, setActivePage, backendHealth }) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const { isAdmin, adminUser, logout } = useAdminAuth();
 
   // Map page IDs to human-readable titles
   const pageTitles = {
@@ -26,6 +31,8 @@ export default function Header({ activePage, setActivePage, backendHealth }) {
     'knowledge-hub': 'Safety Knowledge Hub',
     'awareness-score': 'Awareness Score Dashboard',
     'recommendations': 'Personalized Recommendations',
+    'admin-login': 'Admin Portal Authentication',
+    'admin-dashboard': 'Admin Security Operations Center',
   };
 
   const navItems = [
@@ -140,8 +147,12 @@ export default function Header({ activePage, setActivePage, backendHealth }) {
           </div>
         </div>
 
-        {/* Right: Telemetry Status Indicator */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        {/* Right: Theme Toggle, Telemetry Status & Admin Action */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          {/* Theme Toggle (Dark / Light) */}
+          <ThemeToggle />
+
+          {/* Defense Heartbeat Indicator */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
@@ -170,6 +181,76 @@ export default function Header({ activePage, setActivePage, backendHealth }) {
               {backendHealth?.status === 'ok' ? 'ACTIVE' : 'STANDALONE'}
             </span>
           </div>
+
+          {/* Admin Portal Shortcut Button */}
+          {isAdmin ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <button
+                type="button"
+                onClick={() => setActivePage(activePage === 'admin-dashboard' ? 'dashboard' : 'admin-dashboard')}
+                title="Switch view"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: activePage === 'admin-dashboard' ? 'rgba(0, 245, 160, 0.12)' : 'var(--bg-elevated)',
+                  border: '1px solid',
+                  borderColor: activePage === 'admin-dashboard' ? 'rgba(0, 245, 160, 0.4)' : 'var(--border-color)',
+                  color: activePage === 'admin-dashboard' ? 'var(--color-primary)' : 'var(--text-primary)',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                <Shield size={14} />
+                <span>{activePage === 'admin-dashboard' ? 'Public View' : 'Admin Portal'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                title="Logout admin session"
+                style={{
+                  padding: '0.35rem 0.5rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid rgba(255, 77, 109, 0.35)',
+                  backgroundColor: 'rgba(255, 77, 109, 0.08)',
+                  color: 'var(--color-danger)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center'
+                }}
+              >
+                <LogOut size={13} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActivePage('admin-login')}
+              title="Administrator Login"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.35rem 0.7rem',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-secondary)',
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
+              onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--color-cyan)'}
+              onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-color)'}
+            >
+              <Lock size={13} />
+              <span>Admin</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -301,6 +382,33 @@ export default function Header({ activePage, setActivePage, backendHealth }) {
                   </button>
                 );
               })}
+
+              {/* Admin Portal Entry */}
+              <button
+                type="button"
+                onClick={() => handleMobileNavClick(isAdmin ? 'admin-dashboard' : 'admin-login')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.85rem',
+                  padding: '0.75rem 1rem',
+                  minHeight: '44px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: activePage.startsWith('admin') ? 'rgba(0, 245, 160, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid',
+                  borderColor: activePage.startsWith('admin') ? 'var(--color-primary)' : 'var(--border-color)',
+                  color: activePage.startsWith('admin') ? 'var(--color-primary)' : 'var(--text-primary)',
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
+                  textAlign: 'left',
+                  width: '100%',
+                  marginTop: '0.5rem',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <Shield size={18} color={activePage.startsWith('admin') ? 'var(--color-primary)' : 'var(--color-cyan)'} />
+                <span>{isAdmin ? 'Admin Portal' : 'Admin Login'}</span>
+              </button>
             </nav>
 
             {/* Drawer Footer Telemetry */}

@@ -28,6 +28,73 @@ const getAuthHeaders = () => {
   return headers;
 };
 
+/**
+ * Safely parses response body as JSON.
+ * Avoids throwing "Unexpected end of JSON input" on empty, HTML, or malformed bodies.
+ */
+async function safeParseResponse(res, fallbackMessage = 'Request failed') {
+  if (!res) {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      message: 'No response received from server.'
+    };
+  }
+
+  let text = '';
+  try {
+    text = await res.text();
+  } catch (err) {
+    return {
+      ok: false,
+      status: res.status,
+      data: null,
+      message: 'Failed to read response stream from server.'
+    };
+  }
+
+  if (!text || !text.trim()) {
+    let emptyMsg = `Server returned empty response (HTTP ${res.status}).`;
+    if (res.status === 502 || res.status === 504 || res.status === 500 || res.status === 503) {
+      emptyMsg = `Authentication service unavailable (HTTP ${res.status}). The backend server on port 5000 is unreachable or offline.`;
+    }
+    return {
+      ok: res.ok,
+      status: res.status,
+      data: null,
+      isEmpty: true,
+      message: res.ok ? '' : emptyMsg
+    };
+  }
+
+  try {
+    const data = JSON.parse(text);
+    return {
+      ok: res.ok,
+      status: res.status,
+      data,
+      isEmpty: false,
+      message: data?.message || (res.ok ? '' : `${fallbackMessage} (HTTP ${res.status})`)
+    };
+  } catch (parseErr) {
+    // Non-JSON response (e.g. HTML error page or proxy error)
+    let cleanMsg = `${fallbackMessage} (HTTP ${res.status}).`;
+    if (res.status === 502 || res.status === 504 || res.status === 500 || res.status === 503) {
+      cleanMsg = `Authentication gateway error (HTTP ${res.status}). The backend server on port 5000 is unreachable or offline.`;
+    } else if (text.length < 120 && !text.includes('<')) {
+      cleanMsg = text.trim();
+    }
+    return {
+      ok: false,
+      status: res.status,
+      data: null,
+      isHtmlOrText: true,
+      message: cleanMsg
+    };
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Public Health & Security Tools                                             */
 /* -------------------------------------------------------------------------- */
@@ -35,8 +102,9 @@ const getAuthHeaders = () => {
 export const checkHealth = async () => {
   try {
     const res = await fetch(`${API_BASE}/health`, { credentials: 'include' });
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return await res.json();
+    const result = await safeParseResponse(res, 'Health check failed');
+    if (!result.ok || !result.data) throw new Error(result.message || `HTTP error ${res.status}`);
+    return result.data;
   } catch (err) {
     return {
       status: 'offline',
@@ -50,8 +118,9 @@ export const checkHealth = async () => {
 export const fetchQuizQuestions = async () => {
   try {
     const res = await fetch(`${API_BASE}/quiz/questions`, { credentials: 'include' });
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return await res.json();
+    const result = await safeParseResponse(res, 'Failed to fetch quiz questions');
+    if (!result.ok || !result.data) throw new Error(result.message || `HTTP error ${res.status}`);
+    return result.data;
   } catch (err) {
     console.warn('[CyberGuard API] Falling back to local offline question bank:', err);
     return getOfflineQuizQuestions();
@@ -66,8 +135,9 @@ export const submitQuizAnswers = async (submissionPayload) => {
       credentials: 'include',
       body: JSON.stringify(submissionPayload),
     });
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return await res.json();
+    const result = await safeParseResponse(res, 'Failed to submit quiz answers');
+    if (!result.ok || !result.data) throw new Error(result.message || `HTTP error ${res.status}`);
+    return result.data;
   } catch (err) {
     console.warn('[CyberGuard API] Backend submission unavailable, calculating locally:', err);
     return evaluateQuizLocally(submissionPayload);
@@ -77,8 +147,9 @@ export const submitQuizAnswers = async (submissionPayload) => {
 export const fetchQuizHistory = async () => {
   try {
     const res = await fetch(`${API_BASE}/quiz/history`, { credentials: 'include' });
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return await res.json();
+    const result = await safeParseResponse(res, 'Failed to fetch quiz history');
+    if (!result.ok || !result.data) throw new Error(result.message || `HTTP error ${res.status}`);
+    return result.data;
   } catch (err) {
     const saved = localStorage.getItem('cybersafe_quiz_history');
     return saved ? JSON.parse(saved) : [];
@@ -93,8 +164,9 @@ export const analyzeUrlWithBackend = async (url) => {
       credentials: 'include',
       body: JSON.stringify({ url }),
     });
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return await res.json();
+    const result = await safeParseResponse(res, 'Failed to analyze URL');
+    if (!result.ok || !result.data) throw new Error(result.message || `HTTP error ${res.status}`);
+    return result.data;
   } catch (err) {
     return null; // Will trigger client-side heuristic analyzer
   }
@@ -129,20 +201,32 @@ export const sendTelemetryEvent = async (event_category, feature_used, sanitized
 /* -------------------------------------------------------------------------- */
 
 export const adminLoginApi = async (username, password) => {
-  const res = await fetch(`${API_BASE}/admin/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ username, password })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Authentication failed');
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ username, password })
+    });
+  } catch (netErr) {
+    throw new Error('Unable to reach the authentication server. Please verify that the backend is running on port 5000.');
   }
-  if (data.token) {
-    setAdminToken(data.token);
+
+  const result = await safeParseResponse(res, 'Authentication failed');
+
+  if (!result.ok) {
+    throw new Error(result.message || 'Authentication failed. Please verify your credentials.');
   }
-  return data;
+
+  if (!result.data || typeof result.data !== 'object') {
+    throw new Error('Invalid response received from authentication service.');
+  }
+
+  if (result.data.token) {
+    setAdminToken(result.data.token);
+  }
+  return result.data;
 };
 
 export const adminLogoutApi = async () => {
@@ -152,6 +236,8 @@ export const adminLogoutApi = async () => {
       headers: getAuthHeaders(),
       credentials: 'include'
     });
+  } catch (e) {
+    // Non-blocking logout network error
   } finally {
     setAdminToken(null);
   }
@@ -164,93 +250,157 @@ export const verifyAdminSessionApi = async () => {
       credentials: 'include'
     });
     if (!res.ok) return { authenticated: false };
-    return await res.json();
+    const result = await safeParseResponse(res, 'Session check failed');
+    if (!result.ok || !result.data) return { authenticated: false };
+    return result.data;
   } catch (e) {
     return { authenticated: false };
   }
 };
 
 export const fetchAdminOverview = async (range = '30d') => {
-  const res = await fetch(`${API_BASE}/admin/analytics/overview?range=${range}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`Overview fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/analytics/overview?range=${range}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'Overview fetch failed');
+    if (!result.ok) throw new Error(result.message || `Overview fetch failed: HTTP ${res.status}`);
+    return result.data || {};
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve overview analytics.');
+  }
 };
 
 export const fetchAdminUrlAnalytics = async (range = '30d') => {
-  const res = await fetch(`${API_BASE}/admin/analytics/url-scans?range=${range}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`URL analytics fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/analytics/url-scans?range=${range}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'URL analytics fetch failed');
+    if (!result.ok) throw new Error(result.message || `URL analytics fetch failed: HTTP ${res.status}`);
+    return result.data || {};
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve URL analytics.');
+  }
 };
 
 export const fetchAdminPasswordAnalytics = async (range = '30d') => {
-  const res = await fetch(`${API_BASE}/admin/analytics/passwords?range=${range}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`Password analytics fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/analytics/passwords?range=${range}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'Password analytics fetch failed');
+    if (!result.ok) throw new Error(result.message || `Password analytics fetch failed: HTTP ${res.status}`);
+    return result.data || {};
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve password analytics.');
+  }
 };
 
 export const fetchAdminQuizAnalytics = async (range = '30d') => {
-  const res = await fetch(`${API_BASE}/admin/analytics/quizzes?range=${range}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`Quiz analytics fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/analytics/quizzes?range=${range}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'Quiz analytics fetch failed');
+    if (!result.ok) throw new Error(result.message || `Quiz analytics fetch failed: HTTP ${res.status}`);
+    return result.data || {};
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve quiz analytics.');
+  }
 };
 
 export const fetchAdminKnowledgeAnalytics = async (range = '30d') => {
-  const res = await fetch(`${API_BASE}/admin/analytics/knowledge?range=${range}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`Knowledge analytics fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/analytics/knowledge?range=${range}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'Knowledge analytics fetch failed');
+    if (!result.ok) throw new Error(result.message || `Knowledge analytics fetch failed: HTTP ${res.status}`);
+    return result.data || {};
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve knowledge analytics.');
+  }
 };
 
 export const fetchAdminRecommendationsAnalytics = async (range = '30d') => {
-  const res = await fetch(`${API_BASE}/admin/analytics/recommendations?range=${range}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`Recommendations analytics fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/analytics/recommendations?range=${range}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'Recommendations analytics fetch failed');
+    if (!result.ok) throw new Error(result.message || `Recommendations analytics fetch failed: HTTP ${res.status}`);
+    return result.data || {};
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve recommendations analytics.');
+  }
 };
 
-export const fetchAdminAuditLogs = async (page = 1, limit = 20, category = 'all') => {
-  const res = await fetch(`${API_BASE}/admin/logs?page=${page}&limit=${limit}&category=${category}`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
+export const fetchAdminAuditLogs = async (
+  page = 1, 
+  limit = 20, 
+  category = 'all', 
+  search = '', 
+  status = 'all', 
+  sortBy = 'created_at', 
+  sortOrder = 'desc'
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    category,
+    search,
+    status,
+    sortBy,
+    sortOrder
   });
-  if (!res.ok) throw new Error(`Audit logs fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/logs?${params.toString()}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'Audit logs fetch failed');
+    if (!result.ok) throw new Error(result.message || `Audit logs fetch failed: HTTP ${res.status}`);
+    return result.data || { logs: [], pagination: { total: 0, page: 1, totalPages: 1 } };
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve audit logs.');
+  }
 };
 
 export const purgeAdminAuditLogs = async (olderThanDays = 30) => {
-  const res = await fetch(`${API_BASE}/admin/logs`, {
-    method: 'DELETE',
-    headers: getAuthHeaders(),
-    credentials: 'include',
-    body: JSON.stringify({ olderThanDays })
-  });
-  if (!res.ok) throw new Error(`Log purge failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/logs`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: JSON.stringify({ olderThanDays })
+    });
+    const result = await safeParseResponse(res, 'Log purge failed');
+    if (!result.ok) throw new Error(result.message || `Log purge failed: HTTP ${res.status}`);
+    return result.data || { success: true };
+  } catch (err) {
+    throw new Error(err.message || 'Failed to execute log purge.');
+  }
 };
 
 export const fetchAdminSystemHealth = async () => {
-  const res = await fetch(`${API_BASE}/admin/system/health`, {
-    headers: getAuthHeaders(),
-    credentials: 'include'
-  });
-  if (!res.ok) throw new Error(`System health fetch failed: HTTP ${res.status}`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/admin/system/health`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const result = await safeParseResponse(res, 'System health fetch failed');
+    if (!result.ok) throw new Error(result.message || `System health fetch failed: HTTP ${res.status}`);
+    return result.data || { status: 'healthy' };
+  } catch (err) {
+    throw new Error(err.message || 'Failed to retrieve system health diagnostics.');
+  }
 };
 
 /* -------------------------------------------------------------------------- */

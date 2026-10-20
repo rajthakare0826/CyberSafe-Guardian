@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { sendTelemetryEvent } from '../services/api';
 import { 
   Lock, 
   Eye, 
@@ -150,6 +151,40 @@ export default function PasswordAuditor() {
       suggestions
     };
   }, [password]);
+
+  // Privacy-preserving aggregate telemetry logging (evaluates tier locally, sends ONLY tier/bits)
+  useEffect(() => {
+    if (!audit || !audit.tier || !password) return;
+    const timer = setTimeout(() => {
+      const sanitizedTier = audit.tier.toLowerCase().includes('weak') 
+        ? 'weak' 
+        : audit.tier.toLowerCase().includes('moderate') 
+          ? 'moderate' 
+          : audit.tier.toLowerCase().includes('resilient') 
+            ? 'very_strong' 
+            : 'strong';
+
+      const statusMap = {
+        'weak': 'warning',
+        'moderate': 'warning',
+        'strong': 'success',
+        'very_strong': 'success'
+      };
+
+      sendTelemetryEvent(
+        'password_audit',
+        'Password Strength Auditor',
+        sanitizedTier,
+        statusMap[sanitizedTier] || 'info',
+        {
+          entropyBits: audit.entropyBits,
+          tier: audit.tier
+        }
+      );
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [audit?.tier, audit?.entropyBits]);
 
   // Cryptographically secure passphrase generator
   const generateSecurePassphrase = () => {

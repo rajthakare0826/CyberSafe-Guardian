@@ -11,15 +11,17 @@ import {
   ChevronLeft,
   Shield
 } from 'lucide-react';
+import { useAdminAuth } from '../context/AdminAuthContext';
 
 export default function Sidebar({ activePage, setActivePage }) {
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [hoveredItem, setHoveredItem] = useState(null);
+  const { isAdmin } = useAdminAuth();
 
   const isExpanded = isHovered || isPinned;
 
-  const navItems = [
+  const baseNavItems = [
     { id: 'dashboard', label: 'SOC Dashboard', icon: BarChart3, shortLabel: 'Dashboard' },
     { id: 'link-scanner', label: 'Link Scanner', icon: ExternalLink, shortLabel: 'Scanner' },
     { id: 'password-auditor', label: 'Password Auditor', icon: Lock, shortLabel: 'Auditor' },
@@ -27,6 +29,13 @@ export default function Sidebar({ activePage, setActivePage }) {
     { id: 'knowledge-hub', label: 'Knowledge Hub', icon: BookOpen, shortLabel: 'Knowledge' },
     { id: 'awareness-score', label: 'Awareness Score', icon: Activity, shortLabel: 'Awareness' },
     { id: 'recommendations', label: 'Recommendations', icon: Compass, shortLabel: 'Guidance' },
+  ];
+
+  const navItems = [
+    ...baseNavItems,
+    isAdmin 
+      ? { id: 'admin-dashboard', label: 'Admin Portal', icon: Shield, shortLabel: 'Admin' }
+      : { id: 'admin-login', label: 'Admin Access', icon: Lock, shortLabel: 'Admin' }
   ];
 
   return (

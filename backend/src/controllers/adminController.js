@@ -15,8 +15,15 @@ import { isSupabaseConfigured } from '../services/supabaseClient.js';
 
 export const adminLogin = async (req, res, next) => {
   try {
-    const { username, password } = req.body;
-    const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+    const { username, password } = req.body || {};
+    if (!username || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Username and password are required.'
+      });
+    }
+    const rawIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+    const clientIp = typeof rawIp === 'string' ? rawIp.split(',')[0].trim() : '127.0.0.1';
 
     const authResult = await verifyAdminCredentials(username, password, clientIp);
 
@@ -132,8 +139,16 @@ export const getRecommendationsAnalyticsController = async (req, res, next) => {
 
 export const getLogs = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, category = 'all' } = req.query;
-    const data = await getAuditLogs({ page, limit, category });
+    const { 
+      page = 1, 
+      limit = 20, 
+      category = 'all', 
+      search = '', 
+      status = 'all',
+      sortBy = 'created_at',
+      sortOrder = 'desc'
+    } = req.query;
+    const data = await getAuditLogs({ page, limit, category, search, status, sortBy, sortOrder });
     res.status(200).json(data);
   } catch (err) {
     next(err);

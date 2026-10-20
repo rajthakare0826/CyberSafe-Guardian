@@ -275,9 +275,9 @@ CyberSafe-Guardian/
 
 ---
 
-## 8. Viva & College Project Q&A Key Points
+## 8. Technical Architecture FAQ & Design Principles
 
-When presenting this project in academic viva examinations:
+Key technical decisions and security rationale:
 
 1. **Why client-side password auditing?**
    - Transmitting raw passwords over the network—even over HTTPS—violates zero-trust principles and introduces unnecessary breach liability. Performing entropy and pattern checks directly in browser memory guarantees zero credential exposure.
@@ -287,3 +287,44 @@ When presenting this project in academic viva examinations:
    - The backend includes a dual-mode persistence architecture: it attempts database operations if Supabase is reachable, but automatically degrades to an in-memory audit store if credentials are not configured, preventing runtime server crashes.
 4. **How are answer keys secured?**
    - Questions retrieved through `/api/quiz/questions` are sanitized to omit `correctOptionIndex` and explanations. Answer validation occurs on the server upon submission to prevent client-side answer inspection in browser Developer Tools.
+
+---
+
+## 9. Secure Admin Portal & Analytics Implementation
+
+The application includes an authenticated **Admin Portal** (`/admin` / `#/admin`):
+
+### Security & Authentication
+- **Initial Administrator Credential**: Password `CyberGuard` (username `admin`).
+- **Server-Side Verification**: Authenticated via bcrypt comparison on the backend against `ADMIN_PASSWORD_HASH`.
+- **IP-Based Rate Limiting**: Max 5 failed attempts per IP with an automated 15-minute lockout window.
+- **Session Security**: Signed JSON Web Tokens (JWT) with 2-hour expiration, transported via HTTP-only session cookies with Bearer header fallback.
+- **Zero Raw Password Storage**: Passwords are never stored in plaintext, localStorage, or sent to telemetry stores.
+
+### 6 Verified Performance Indicators (KPIs)
+1. **Total Link Checks**: Aggregate count of all suspicious URL analyses.
+2. **Suspicious Links Flagged**: Count of moderate and high-risk URL detections.
+3. **Total Password Strength Checks**: Aggregate count of all client-side password entropy audits.
+4. **Weak Password Results**: Detection count of passwords below 45 bits entropy or dictionary matches.
+5. **Total Cybersecurity Quiz Attempts**: Submissions across all threat readiness topics.
+6. **Average Security Awareness Score**: Verified composite readiness metric calculated from quiz performance (60%) and doctrine completion (40%).
+
+### Interactive Recharts & Audit Table
+- Real-time responsive charts with dynamic theme color switching for Dark and Light mode.
+- Audit table featuring real-time keyword search, module category pills, status filters, sorting (newest/oldest), pagination, and log purge capability.
+
+---
+
+## 10. Dark Mode, Light Mode & Print Reports
+
+- **Application-Wide Theme Toggle**: Sun/moon toggle in the header and mobile drawer.
+- **Persistence**: Remembers user choice in `localStorage` and honors system `prefers-color-scheme` by default.
+- **Dedicated Light Mode**: Clean, high-contrast light theme with white cards, dark typography (`#0F172A`), and crisp borders (`#E2E8F0`).
+- **Print & PDF Optimization**: `@media print` rules ensure ink-efficient printing with pure white backgrounds, high-contrast dark text, clean table formatting, and hiding of non-printable navigation/toggle controls.
+
+### Automated Verification Suite
+Run the backend verification suite to validate all security checks and endpoints:
+```bash
+cd backend
+node scripts/verifyAdminSystem.js
+```
