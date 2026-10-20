@@ -1,6 +1,11 @@
 # ==============================================================================
 # CyberSafe Guardian Backend — Render.com Blueprint
 # ==============================================================================
+# Deploy steps:
+#   1. Push this repo to GitHub.
+#   2. Create a new Render "Web Service" and connect the repo.
+#   3. Render will auto-detect this file. Set the secret env vars in the dashboard.
+# ==============================================================================
 
 services:
   - type: web
@@ -16,11 +21,28 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+
+      # Admin authentication — bcrypt hash of 'CyberGuard'
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_PASSWORD_HASH
-        value: $2b$10$CeUqlAE67USrLS6857HUmOyMxV8uMsDlh4K/Gd5.xC/jp0jQGMH9.
+        value: $2b$10$5rT/ihr4vnCJCz288ujNVe7IKxhQNn02eskum4JJm02Dio6oc7uvG
+
+      # JWT secret — Render auto-generates a secure 256-bit value
       - key: JWT_SECRET
         generateValue: true
+
+      # CORS — set to your Netlify frontend URL (set in Render dashboard, sync: false)
       - key: CLIENT_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+      # Supabase — set both values in Render dashboard (mark as secret)
+      # Get the service_role key from: Supabase Dashboard > Project Settings > API
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false

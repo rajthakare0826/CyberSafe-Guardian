@@ -1,4 +1,4 @@
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient.js';
+import { getSupabaseAdminClient, isSupabaseConfigured } from './supabaseClient.js';
 import crypto from 'crypto';
 
 // Resilient in-memory audit logs store with initial baseline for evaluation
@@ -112,10 +112,10 @@ export const recordTelemetryEvent = async ({
     created_at: new Date().toISOString()
   };
 
-  const supabase = getSupabaseClient();
-  if (isSupabaseConfigured() && supabase) {
+  const supabaseAdmin = getSupabaseAdminClient();
+  if (isSupabaseConfigured() && supabaseAdmin) {
     try {
-      const { error } = await supabase.from('audit_logs').insert(logEntry);
+      const { error } = await supabaseAdmin.from('audit_logs').insert(logEntry);
       if (error) {
         console.warn('[AnalyticsService] Supabase insert failed, caching locally:', error.message);
       }

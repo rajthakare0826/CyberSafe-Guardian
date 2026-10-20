@@ -11,7 +11,7 @@ import {
   getAuditLogs,
   purgeAuditLogs
 } from '../services/analyticsService.js';
-import { isSupabaseConfigured } from '../services/supabaseClient.js';
+import { isSupabaseConfigured, isAdminClientConfigured } from '../services/supabaseClient.js';
 
 export const adminLogin = async (req, res, next) => {
   try {
@@ -173,11 +173,16 @@ export const purgeLogs = async (req, res, next) => {
 
 export const getSystemHealth = async (req, res) => {
   const memory = process.memoryUsage();
+  const dbStatus = isAdminClientConfigured()
+    ? 'Supabase PostgreSQL (Connected — service-role)'
+    : isSupabaseConfigured()
+      ? 'Supabase PostgreSQL (anon only — add SUPABASE_SERVICE_ROLE_KEY for full analytics)'
+      : 'Local Resilient Cache';
   res.status(200).json({
     status: 'healthy',
     engine: 'CyberGuard Enterprise Defense Core',
     uptimeSeconds: Math.floor(process.uptime()),
-    database: isSupabaseConfigured() ? 'Supabase PostgreSQL (Connected)' : 'Local Resilient Cache',
+    database: dbStatus,
     memoryUsageMB: {
       rss: Math.round(memory.rss / (1024 * 1024)),
       heapUsed: Math.round(memory.heapUsed / (1024 * 1024)),
