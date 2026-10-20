@@ -1,0 +1,26 @@
+# ==============================================================================
+# CyberSafe Guardian — Netlify Configuration
+# ==============================================================================
+
+[build]
+  base = "frontend"
+  publish = "dist"
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# SPA Fallback: Direct all page requests to index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Optional Netlify API Proxying Rule:
+# If you prefer to proxy /api/* directly through Netlify rather than using VITE_API_BASE_URL:
+# Uncomment the block below and replace with your deployed backend URL:
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://your-backend-app.onrender.com/api/:splat"
+#   status = 200
+#   force = true

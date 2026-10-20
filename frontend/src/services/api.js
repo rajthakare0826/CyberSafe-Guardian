@@ -4,7 +4,18 @@
  * Features built-in fallback resilience for standalone evaluation.
  */
 
-const API_BASE = '/api';
+// Dynamic API base: uses VITE_API_BASE_URL in production, falls back to local Vite proxy '/api'
+const getApiBase = () => {
+  const envUrl = import.meta.env?.VITE_API_BASE_URL;
+  if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
+    let trimmed = envUrl.trim();
+    if (trimmed.endsWith('/')) trimmed = trimmed.slice(0, -1);
+    return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+  }
+  return '/api';
+};
+
+const API_BASE = getApiBase();
 
 // In-memory or session storage bearer token fallback
 let adminToken = sessionStorage.getItem('cyberguard_admin_token') || null;
@@ -56,8 +67,10 @@ async function safeParseResponse(res, fallbackMessage = 'Request failed') {
 
   if (!text || !text.trim()) {
     let emptyMsg = `Server returned empty response (HTTP ${res.status}).`;
-    if (res.status === 502 || res.status === 504 || res.status === 500 || res.status === 503) {
-      emptyMsg = `Authentication service unavailable (HTTP ${res.status}). The backend server on port 5000 is unreachable or offline.`;
+    if (res.status === 404) {
+      emptyMsg = `API endpoint not found (HTTP 404). If deployed on Netlify, please configure the VITE_API_BASE_URL environment variable to point to your deployed backend URL.`;
+    } else if (res.status === 502 || res.status === 504 || res.status === 500 || res.status === 503) {
+      emptyMsg = `Authentication service unavailable (HTTP ${res.status}). The backend server is unreachable or offline.`;
     }
     return {
       ok: res.ok,
@@ -80,8 +93,10 @@ async function safeParseResponse(res, fallbackMessage = 'Request failed') {
   } catch (parseErr) {
     // Non-JSON response (e.g. HTML error page or proxy error)
     let cleanMsg = `${fallbackMessage} (HTTP ${res.status}).`;
-    if (res.status === 502 || res.status === 504 || res.status === 500 || res.status === 503) {
-      cleanMsg = `Authentication gateway error (HTTP ${res.status}). The backend server on port 5000 is unreachable or offline.`;
+    if (res.status === 404) {
+      cleanMsg = `API endpoint not found (HTTP 404). If deployed on Netlify, please set the VITE_API_BASE_URL environment variable to your deployed backend URL.`;
+    } else if (res.status === 502 || res.status === 504 || res.status === 500 || res.status === 503) {
+      cleanMsg = `Authentication gateway error (HTTP ${res.status}). The backend server is unreachable or offline.`;
     } else if (text.length < 120 && !text.includes('<')) {
       cleanMsg = text.trim();
     }
@@ -210,7 +225,7 @@ export const adminLoginApi = async (username, password) => {
       body: JSON.stringify({ username, password })
     });
   } catch (netErr) {
-    throw new Error('Unable to reach the authentication server. Please verify that the backend is running on port 5000.');
+    throw new Error(`Unable to reach the authentication server at ${API_BASE}. Please verify that the backend is online and accessible.`);
   }
 
   const result = await safeParseResponse(res, 'Authentication failed');

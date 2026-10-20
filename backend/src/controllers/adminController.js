@@ -39,13 +39,13 @@ export const adminLogin = async (req, res, next) => {
     res.cookie('cybersafe_admin_token', authResult.token, {
       httpOnly: true,
       secure: isProd,
-      sameSite: 'strict',
+      sameSite: isProd ? 'none' : 'lax',
       maxAge: 2 * 60 * 60 * 1000 // 2 hours
     });
 
     res.status(200).json({
       success: true,
-      token: authResult.token, // Return token for optional Authorization header fallback
+      token: authResult.token, // Return token for Authorization header fallback across origins
       user: authResult.user
     });
   } catch (err) {
@@ -54,9 +54,11 @@ export const adminLogin = async (req, res, next) => {
 };
 
 export const adminLogout = (req, res) => {
+  const isProd = process.env.NODE_ENV === 'production';
   res.clearCookie('cybersafe_admin_token', {
     httpOnly: true,
-    sameSite: 'strict'
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax'
   });
   res.status(200).json({
     success: true,

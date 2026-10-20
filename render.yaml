@@ -1,0 +1,26 @@
+# ==============================================================================
+# CyberSafe Guardian Backend — Render.com Blueprint
+# ==============================================================================
+
+services:
+  - type: web
+    name: cybersafe-guardian-backend
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD_HASH
+        value: $2b$10$CeUqlAE67USrLS6857HUmOyMxV8uMsDlh4K/Gd5.xC/jp0jQGMH9.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
